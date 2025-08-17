@@ -1,0 +1,712 @@
+# Build a complete Next.js (App Router + TypeScript + Tailwind) project on disk and zip it
+import os, json, textwrap, shutil, zipfile, pathlib
+
+project_root = "/mnt/data/astrovastu-premium-site"
+if os.path.exists(project_root):
+    shutil.rmtree(project_root)
+os.makedirs(project_root, exist_ok=True)
+
+def write(path, content):
+    full = os.path.join(project_root, path)
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with open(full, "w", encoding="utf-8") as f:
+        f.write(content.lstrip("\n"))
+
+# -------------------- package.json --------------------
+write("package.json", json.dumps({
+  "name": "astrovastu-premium",
+  "private": True,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "next": "14.2.5",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "zod": "3.23.8"
+  },
+  "devDependencies": {
+    "autoprefixer": "10.4.20",
+    "postcss": "8.4.41",
+    "tailwindcss": "3.4.10",
+    "typescript": "5.5.4",
+    "@types/node": "20.14.10",
+    "@types/react": "18.3.5",
+    "@types/react-dom": "18.3.0",
+    "eslint": "8.57.0",
+    "eslint-config-next": "14.2.5"
+  }
+}, indent=2))
+
+# -------------------- next.config.js --------------------
+write("next.config.js", """
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  experimental: { typedRoutes: true },
+};
+module.exports = nextConfig;
+""")
+
+# -------------------- tsconfig.json --------------------
+write("tsconfig.json", """
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["dom", "dom.iterable", "es2022"],
+    "allowJs": false,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "preserve",
+    "incremental": true,
+    "plugins": [{ "name": "next" }],
+    "paths": { "@/*": ["./*"] }
+  },
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx"],
+  "exclude": ["node_modules"]
+}
+""")
+
+write("next-env.d.ts", "/// <reference types=\"next\" />\n/// <reference types=\"next/image-types/global\" />\n")
+
+# -------------------- Tailwind --------------------
+write("postcss.config.js", """
+module.exports = { plugins: { tailwindcss: {}, autoprefixer: {} } };
+""")
+write("tailwind.config.ts", """
+import type { Config } from "tailwindcss";
+const config: Config = {
+  content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
+  theme: {
+    extend: {
+      colors: {
+        brand: {
+          primary: "#4338CA", // indigo-700
+          accent: "#D97706",  // amber-600
+          ink: "#0F172A",     // slate-900
+          soft: "#F5F3FF"     // indigo-50-ish
+        }
+      },
+      fontFamily: {
+        serif: ["ui-serif","Georgia","serif"],
+        sans: ["ui-sans-serif","system-ui","sans-serif"]
+      },
+      boxShadow: { soft: "0 10px 30px rgba(0,0,0,.06)" },
+      borderRadius: { xl2: "1.25rem" }
+    }
+  },
+  plugins: []
+};
+export default config;
+""")
+write("app/globals.css", """
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root{ color-scheme: light; }
+body{ @apply bg-gradient-to-b from-indigo-50 via-amber-50 to-white text-brand-ink; }
+.card{ @apply rounded-2xl border bg-white/80 backdrop-blur shadow-sm; }
+.btn{ @apply inline-flex items-center justify-center rounded-2xl px-5 py-3 text-sm font-semibold shadow-sm border transition; }
+.btn-primary{ @apply bg-brand-primary text-white hover:bg-indigo-800 active:scale-95; }
+.btn-ghost{ @apply bg-white hover:bg-gray-50; }
+.container{ @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8; }
+.h2{ @apply text-3xl md:text-4xl font-serif font-semibold text-center; }
+.sub{ @apply mt-3 text-sm md:text-base text-gray-600 text-center; }
+label span{ @apply text-sm font-medium; }
+input, select, textarea{ @apply mt-1 w-full rounded-xl border px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-primary; }
+""")
+
+# -------------------- Public assets --------------------
+os.makedirs(os.path.join(project_root, "public"), exist_ok=True)
+write("public/brand.json", json.dumps({
+  "name": "AstroVastu Premier",
+  "tagline": "Align Life & Space with Wisdom — Elevated by Modern AI",
+  "palette": { "primary": "#4338CA", "accent": "#D97706", "ink": "#0F172A", "soft": "#F5F3FF" }
+}, indent=2))
+# simple placeholder logo svg
+write("public/logo.svg", """
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4338CA"/>
+      <stop offset="1" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+  <circle cx="64" cy="64" r="60" fill="url(#g)" opacity="0.9"/>
+  <path d="M64 20 L74 56 L112 56 L80 76 L92 112 L64 90 L36 112 L48 76 L16 56 L54 56 Z" fill="white" opacity="0.9"/>
+</svg>
+""")
+
+# -------------------- Config --------------------
+write("config/brand.ts", """
+export type Brand = {
+  name: string;
+  tagline: string;
+  palette: { primary: string; accent: string; ink: string; soft: string };
+};
+export async function loadBrand(): Promise<Brand>{
+  const res = await fetch("/brand.json", { cache: "force-cache" });
+  return res.json();
+}
+""")
+
+# -------------------- Components --------------------
+write("components/ui.tsx", """
+import React from "react";
+
+export function Badge({ children }: { children: React.ReactNode }){
+  return <span className="inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium tracking-wide">{children}</span>;
+}
+export function Card({ className="", children }:{ className?: string; children: React.ReactNode }){
+  return <div className={`card p-6 ${className}`}>{children}</div>;
+}
+export function H2({ children, sub }:{ children: React.ReactNode; sub?: string }){
+  return <div className="mb-10">
+    <h2 className="h2">{children}</h2>
+    {sub && <p className="sub">{sub}</p>}
+  </div>;
+}
+export function Button(props: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" }){
+  const { variant="primary", className="", ...rest } = props;
+  return <button {...rest} className={`btn ${variant==="primary"?"btn-primary":"btn-ghost"} ${className}`} />;
+}
+export function Field({ label, children }:{ label: string; children: React.ReactNode }){
+  return <label className="block"><span>{label}</span>{children}</label>;
+}
+""")
+
+write("components/nav.tsx", """
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+
+export default function Nav(){
+  const [open,setOpen]=useState(false);
+  const links = [
+    ["Home","/"],
+    ["Services","/services"],
+    ["AI Tools","/ai-tools"],
+    ["Automations","/automations"],
+    ["Chatbot","/chatbot"],
+    ["Booking","/booking"],
+    ["Pricing","/pricing"],
+    ["Blog","/blog"],
+    ["Contact","/contact"]
+  ] as const;
+  return (
+    <header className="sticky top-0 z-50 bg-white/80 backdrop-blur border-b">
+      <div className="container flex h-16 items-center justify-between">
+        <Link href="/" className="flex items-center gap-2">
+          <img src="/logo.svg" alt="logo" className="h-8 w-8 rounded-xl" />
+          <span className="font-serif text-lg font-semibold">AstroVastu Premier</span>
+        </Link>
+        <nav className="hidden md:flex gap-6 text-sm">
+          {links.map(([label, href]) => <Link key={href} href={href} className="hover:text-brand-primary">{label}</Link>)}
+        </nav>
+        <div className="md:hidden">
+          <button onClick={()=>setOpen(v=>!v)} className="p-2 rounded-xl border">☰</button>
+        </div>
+      </div>
+      {open && <div className="md:hidden border-t bg-white">
+        <div className="container py-3 flex flex-col gap-3">
+          {links.map(([label, href]) => <Link key={href} href={href} onClick={()=>setOpen(false)} className="hover:text-brand-primary">{label}</Link>)}
+        </div>
+      </div>}
+    </header>
+  );
+}
+""")
+
+write("components/voice.tsx", """
+"use client";
+import { useEffect, useRef, useState } from "react";
+
+export function useVoice(){
+  const [listening,setListening]=useState(false);
+  const [transcript,setTranscript]=useState("");
+  const recRef = useRef<any>(null);
+  useEffect(()=>{
+    const SR:any = (globalThis as any).SpeechRecognition || (globalThis as any).webkitSpeechRecognition;
+    if(!SR) return;
+    const rec = new SR();
+    rec.lang="en-IN"; rec.interimResults=true; rec.continuous=false;
+    rec.onresult=(e:any)=>{ const t = Array.from(e.results).map((r:any)=>r[0].transcript).join(" "); setTranscript(t); };
+    rec.onend=()=>setListening(false);
+    recRef.current=rec;
+  },[]);
+  const toggle=()=>{
+    const rec = recRef.current;
+    if(!rec) { alert("Voice API not supported"); return; }
+    if(listening){ rec.stop(); setListening(false); }
+    else { setTranscript(""); rec.start(); setListening(true); }
+  };
+  const speak=(text:string)=>{
+    if(!("speechSynthesis" in globalThis)) { alert("Speech Synthesis not supported"); return; }
+    const u = new SpeechSynthesisUtterance(text); (globalThis as any).speechSynthesis.speak(u);
+  };
+  return { listening, transcript, toggle, speak };
+}
+""")
+
+# -------------------- App Router Layout and Pages --------------------
+write("app/layout.tsx", """
+import type { Metadata } from "next";
+import "./globals.css";
+import Nav from "@/components/nav";
+
+export const metadata: Metadata = {
+  title: "AstroVastu Premier",
+  description: "Premium Astrology & Vastu Services — AI chatbot, voice guidance, workflow automations.",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <Nav/>
+        <main className="container">{children}</main>
+        <footer className="border-t bg-white/70 mt-16">
+          <div className="container py-10 grid md:grid-cols-4 gap-8 text-sm">
+            <div>
+              <div className="flex items-center gap-2">
+                <img src="/logo.svg" alt="logo" className="h-8 w-8 rounded-xl" />
+                <span className="font-serif text-lg font-semibold">AstroVastu Premier</span>
+              </div>
+              <p className="mt-3 text-gray-600">Guiding life and space with compassion, clarity, and craft.</p>
+            </div>
+            <div>
+              <p className="font-medium">Company</p>
+              <ul className="mt-2 space-y-2">
+                <li><a href="/services" className="hover:text-brand-primary">Services</a></li>
+                <li><a href="/pricing" className="hover:text-brand-primary">Pricing</a></li>
+                <li><a href="/blog" className="hover:text-brand-primary">Blog</a></li>
+              </ul>
+            </div>
+            <div>
+              <p className="font-medium">AI & Automations</p>
+              <ul className="mt-2 space-y-2">
+                <li>Chatbot & Voice Guide</li>
+                <li>Calendar & CRM Sync</li>
+                <li>PDF Reports & Payments</li>
+              </ul>
+            </div>
+            <div>
+              <p className="font-medium">Legal</p>
+              <ul className="mt-2 space-y-2">
+                <li>Terms of Service</li>
+                <li>Privacy Policy</li>
+                <li>Disclaimer</li>
+              </ul>
+            </div>
+          </div>
+          <div className="text-center text-xs text-gray-500 pb-8">© {new Date().getFullYear()} AstroVastu Premier. All rights reserved.</div>
+        </footer>
+      </body>
+    </html>
+  );
+}
+""")
+
+home_page = """
+import Image from "next/image";
+import Link from "next/link";
+import { Badge, Card, H2, Button, Field } from "@/components/ui";
+import { useVoice } from "@/components/voice";
+import { Suspense } from "react";
+
+function Hero(){
+  return (
+    <section className="pt-16 pb-12">
+      <div className="grid md:grid-cols-2 gap-10 items-center">
+        <div>
+          <Badge>Premium Astrology & Vastu • AI-Powered</Badge>
+          <h1 className="mt-4 font-serif text-4xl md:text-5xl font-bold leading-tight">
+            Align Life & Space with Wisdom — Elevated by Modern AI
+          </h1>
+          <p className="mt-4 text-gray-700">
+            Experience handcrafted consultations that blend time-honored Vedic insights with cutting-edge AI chatbots,
+            voice guidance, and workflow automations.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link href="/booking" className="btn btn-primary">Book Consultation</Link>
+            <Link href="/ai-tools" className="btn btn-ghost">Explore AI Tools</Link>
+          </div>
+          <ul className="mt-6 text-sm text-gray-700 grid grid-cols-2 gap-2">
+            <li>✔️ Accurate & empathetic readings</li>
+            <li>✔️ Vastu-ready floor-plan guidance</li>
+            <li>✔️ AI chatbot & voice assistant</li>
+            <li>✔️ Automated reminders & payments</li>
+          </ul>
+        </div>
+        <Card>
+          <div className="aspect-[4/3] w-full rounded-xl bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-50 via-white to-amber-50 flex items-center justify-center">
+            <div className="text-center p-6">
+              <div className="mx-auto h-16 w-16 rounded-full bg-gradient-to-br from-brand-primary to-brand-accent shadow" />
+              <p className="mt-4 font-medium">Personal Horoscope • Vastu Balance • Guided Remedies</p>
+              <p className="text-sm text-gray-600">Powered by human expertise + AI precision</p>
+            </div>
+          </div>
+        </Card>
+      </div>
+    </section>
+  );
+}
+
+export default function Page(){
+  return (<>
+    <Hero/>
+    <section className="py-16" id="services">
+      <H2 sub="Traditional depth, modern clarity.">Signature Services</H2>
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {[
+          {title:"Astrology Consultations", points:["Natal & Transit Readings","Career & Finance Guidance","Compatibility & Relationships","Yearly Dashas & Remedies"]},
+          {title:"Vastu for Homes", points:["Pre-purchase Evaluation","Room-by-Room Energy Plan","Directional Balancing","Remedy Implementation Roadmap"]},
+          {title:"Vastu for Offices", points:["Team Productivity Flow","Entrance & Desk Placement","Brand Energy Cohesion","Prosperity Zones"]},
+          {title:"AI Chatbot & Voice Guide", points:["24/7 Q&A Support","Voice-led Rituals","Smart FAQs & Tips","Multi-language ready"]},
+          {title:"Workflow Automations", points:["Auto Reminders & Follow-ups","Calendar Sync & CRM","Report Generation","Payment & Invoicing Flows"]},
+          {title:"AI Consulting", points:["Tailored AI Roadmaps","Tool Selection & Integrations","Data & Privacy Guidance","Staff Training"]},
+        ].map((s,i)=> <Card key={i}><h3 className="font-serif text-xl font-semibold">{s.title}</h3><ul className="mt-3 text-sm text-gray-700 space-y-2">{s.points.map((p: string, j:number)=><li key={j}>• {p}</li>)}</ul></Card>)}
+      </div>
+    </section>
+  </>);
+}
+"""
+write("app/page.tsx", home_page)
+
+# Additional simple pages that reuse components
+def simple_page(title, body):
+    return f"""
+import {{ H2 }} from "@/components/ui";
+
+export default function Page(){{return (<section className="py-16"><H2 sub="">{title}</H2><div className="max-w-3xl mx-auto text-gray-700 mt-6 text-sm leading-7">{body}</div></section>)}}
+"""
+
+write("app/services/page.tsx", simple_page("Services", "Detailed Astrology & Vastu offerings with clear deliverables and outcomes."))
+write("app/automations/page.tsx", simple_page("Applications & Automations", "Calendar sync, CRM, invoicing, PDF reports, WhatsApp reminders."))
+write("app/pricing/page.tsx", simple_page("Pricing", "Transparent tiers: Essentials, Premium, Enterprise. Contact for custom quotes."))
+write("app/blog/page.tsx", simple_page("Knowledge Hub", "Articles on planets, vastu corners, and how AI elevates consulting."))
+write("app/contact/page.tsx", simple_page("Contact", "Email, phone/WhatsApp, and studio map embedding placeholder."))
+
+# AI Tools page (horoscope + vastu)
+write("app/ai-tools/page.tsx", """
+"use client";
+import { Card, H2, Button, Field } from "@/components/ui";
+import { useState, useMemo } from "react";
+
+function generateHoroscope({ name, dob, time, place, focus }:{ name:string; dob:string; time?:string; place?:string; focus?:string; }){
+  if(!name || !dob) return "Please provide your name and date of birth.";
+  const seed = (name + dob + (place||"")).split("").reduce((a,c)=>a + c.charCodeAt(0), 0);
+  const zones = [
+    "Prosperity aligns with mindful steps.",
+    "Relationships deepen through honest listening.",
+    "Career momentum grows with disciplined focus.",
+    "Health improves with balanced routines.",
+    "Creative sparks lead to joyful breakthroughs.",
+    "Travel opens doors to meaningful connections.",
+  ];
+  const remedies = [
+    "Light a ghee lamp at dawn for clarity.",
+    "Offer water to a sacred Tulsi plant on Thursdays.",
+    "Chant Om Namah Shivaya 108 times weekly.",
+    "Wear a small piece of sandalwood for calm.",
+    "Donate grains on Saturday for steady progress.",
+  ];
+  const area = focus || ["career","health","relationships","wealth"][seed % 4];
+  return `Dear ${name}, this period supports ${area}. ${zones[seed % zones.length]} Suggested remedy: ${remedies[seed % remedies.length]}`;
+}
+function checkVastu({ facing="East", rooms=3, centerClutter=false, toiletNE=false }){
+  let score = 70;
+  if(facing==="East"||facing==="North") score+=10;
+  if(facing==="South") score-=8;
+  if(centerClutter) score-=12;
+  if(toiletNE) score-=15;
+  score += Math.max(0, 10 - Number(rooms||0));
+  score = Math.max(0, Math.min(100, score));
+  const verdict = score>80? "Excellent alignment" : score>65? "Good with minor optimizations" : score>50? "Moderate; consider remedies" : "Needs comprehensive review";
+  const tips = [
+    "Keep the Brahmasthan (center) open & light.",
+    "Enhance North-East with calm elements & water bowl.",
+    "Place heavy storage in South-West if possible.",
+    "Declutter entrances; ensure door opens fully."
+  ];
+  return { score, verdict, tips };
+}
+
+export default function Page(){
+  const [name,setName]=useState(""); const [dob,setDob]=useState("");
+  const [time,setTime]=useState(""); const [place,setPlace]=useState(""); const [focus,setFocus]=useState("");
+  const [result,setResult]=useState("");
+  const [facing,setFacing]=useState("East"); const [rooms,setRooms]=useState(4);
+  const [centerClutter,setCenterClutter]=useState(false); const [toiletNE,setToiletNE]=useState(false);
+  const vastu = useMemo(()=>checkVastu({ facing, rooms, centerClutter, toiletNE }),[facing, rooms, centerClutter, toiletNE]);
+
+  return (<section className="py-16">
+    <H2 sub="Instant insights, thoughtfully delivered.">AI-Powered Tools</H2>
+    <div className="grid lg:grid-cols-2 gap-6">
+      <Card>
+        <h3 className="font-serif text-xl font-semibold">Personalized Horoscope Generator</h3>
+        <div className="grid md:grid-cols-2 gap-4 mt-4">
+          <label className="block"><span>Name</span><input value={name} onChange={e=>setName(e.target.value)} placeholder="Your name"/></label>
+          <label className="block"><span>Date of Birth</span><input type="date" value={dob} onChange={e=>setDob(e.target.value)}/></label>
+          <label className="block"><span>Birth Time</span><input type="time" value={time} onChange={e=>setTime(e.target.value)}/></label>
+          <label className="block"><span>Birth Place</span><input value={place} onChange={e=>setPlace(e.target.value)} placeholder="City, Country"/></label>
+          <label className="block"><span>Focus Area</span><select value={focus} onChange={e=>setFocus(e.target.value)}><option value="">Select</option><option>career</option><option>health</option><option>relationships</option><option>wealth</option></select></label>
+        </div>
+        <div className="mt-4 flex gap-3">
+          <button className="btn btn-primary" onClick={()=>setResult(generateHoroscope({ name, dob, time, place, focus }))}>Generate</button>
+          <button className="btn btn-ghost" onClick={()=>setResult("")}>Clear</button>
+        </div>
+        {result && <div className="mt-4 p-4 rounded-xl border bg-amber-50 text-sm">{result}</div>}
+      </Card>
+      <Card>
+        <h3 className="font-serif text-xl font-semibold">Quick Vastu Checker</h3>
+        <div className="grid md:grid-cols-2 gap-4 mt-4">
+          <label className="block"><span>Main Entrance Facing</span><select value={facing} onChange={e=>setFacing(e.target.value)}>{["East","North","West","South"].map(d=><option key={d}>{d}</option>)}</select></label>
+          <label className="block"><span>Number of Rooms</span><input type="number" min={1} max={20} value={rooms} onChange={e=>setRooms(Number(e.target.value))}/></label>
+          <label className="flex items-center gap-2 mt-2"><input type="checkbox" checked={centerClutter} onChange={e=>setCenterClutter(e.target.checked)}/><span className="text-sm">Center (Brahmasthan) is cluttered</span></label>
+          <label className="flex items-center gap-2 mt-2"><input type="checkbox" checked={toiletNE} onChange={e=>setToiletNE(e.target.checked)}/><span className="text-sm">Toilet in North-East</span></label>
+        </div>
+        <div className="mt-4 grid md:grid-cols-3 gap-4 items-start">
+          <div className="md:col-span-1 text-center p-4 rounded-xl border">
+            <div className="text-4xl font-bold">{vastu.score}</div>
+            <div className="text-xs text-gray-600">Vastu Score</div>
+          </div>
+          <div className="md:col-span-2 p-4 rounded-xl border bg-indigo-50/40 text-sm">
+            <p className="font-medium">{vastu.verdict}</p>
+            <ul className="mt-2 list-disc pl-5 space-y-1">{vastu.tips.map((t:string,i:number)=><li key={i}>{t}</li>)}</ul>
+          </div>
+        </div>
+      </Card>
+    </div>
+  </section>);
+}
+""")
+
+# Booking page with Calendly + Stripe/Razorpay placeholders
+write("app/booking/page.tsx", """
+"use client";
+import { useState } from "react";
+
+export default function Page(){
+  const [form,setForm]=useState({ name:"", email:"", phone:"", service:"Astrology Consultation", date:"", time:"", notes:"" });
+  const [msg,setMsg]=useState("");
+  const submit = async (e: React.FormEvent)=>{
+    e.preventDefault();
+    const r = await fetch("/api/book", { method:"POST", headers:{ "content-type":"application/json" }, body: JSON.stringify(form) });
+    const data = await r.json(); setMsg(data.message||"Submitted");
+  };
+  return (
+    <section className="py-16">
+      <h2 className="h2 text-center">Appointment Booking</h2>
+      <p className="sub">Reserve your 1:1 session with reminders & secure payment.</p>
+      <div className="grid md:grid-cols-2 gap-6 mt-8">
+        <form onSubmit={submit} className="card p-6 grid gap-4">
+          {["name","email","phone"].map((k)=>(
+            <label key={k} className="block"><span>{k[0].toUpperCase()+k.slice(1)}</span><input value={(form as any)[k]} onChange={e=>setForm({ ...form, [k]: e.target.value })}/></label>
+          ))}
+          <label className="block"><span>Service</span><select value={form.service} onChange={e=>setForm({ ...form, service: e.target.value })}>
+            {["Astrology Consultation","Vastu Home Consultation","Vastu Office Consultation","AI Strategy & Workflow Automation"].map(s=><option key={s}>{s}</option>)}
+          </select></label>
+          <div className="grid grid-cols-2 gap-4">
+            <label className="block"><span>Date</span><input type="date" value={form.date} onChange={e=>setForm({ ...form, date: e.target.value })}/></label>
+            <label className="block"><span>Time</span><input type="time" value={form.time} onChange={e=>setForm({ ...form, time: e.target.value })}/></label>
+          </div>
+          <label className="block"><span>Notes (optional)</span><textarea value={form.notes} onChange={e=>setForm({ ...form, notes: e.target.value })}/></label>
+          <div className="flex gap-3">
+            <button className="btn btn-primary" type="submit">Submit</button>
+            <a className="btn btn-ghost" href="https://calendly.com" target="_blank">Open Calendly</a>
+          </div>
+          {msg && <p className="text-green-700 text-sm">{msg}</p>}
+          <p className="text-xs text-gray-500">In production, connect Google/Outlook Calendar & WhatsApp API for reminders.</p>
+        </form>
+        <div className="card p-6">
+          <h3 className="font-serif text-xl font-semibold">Payment</h3>
+          <p className="text-sm text-gray-700 mt-2">Use Stripe or Razorpay. The buttons below call server-side endpoints with your secret keys (set via environment variables).</p>
+          <div className="mt-4 flex gap-3">
+            <button className="btn btn-primary" onClick={async()=>{ const r = await fetch("/api/checkout/stripe", { method:"POST" }); const { url } = await r.json(); if(url) location.href=url; else alert("Stripe not configured"); }}>Pay with Stripe</button>
+            <button className="btn btn-ghost" onClick={async()=>{ const r = await fetch("/api/checkout/razorpay", { method:"POST" }); const { message } = await r.json(); alert(message || "Razorpay endpoint called"); }}>Pay with Razorpay</button>
+          </div>
+          <div className="mt-6 aspect-video w-full rounded-xl border bg-gray-100 grid place-items-center text-sm text-gray-500">Calendly Embed / Map</div>
+        </div>
+      </div>
+    </section>
+  );
+}
+""")
+
+# Chatbot page
+write("app/chatbot/page.tsx", """
+"use client";
+import { useState } from "react";
+
+export default function Page(){
+  const [chat,setChat]=useState([{ role:"assistant", text:"Namaste! I’m your AstroVastu AI. Ask about career, health, relationships, or home energies." }]);
+  const [input,setInput]=useState("");
+  const send = async () => {
+    const q = input.trim(); if(!q) return;
+    setChat(c=>[...c,{ role:"user", text:q }]); setInput("");
+    const r = await fetch("/api/chat", { method:"POST", headers:{ "content-type":"application/json" }, body: JSON.stringify({ message:q }) });
+    const data = await r.json();
+    setChat(c=>[...c,{ role:"assistant", text: data.reply || "Response unavailable (configure LLM provider)." }]);
+  };
+  return (
+    <section className="py-16">
+      <h2 className="h2">AI Chatbot & Voice Assistant</h2>
+      <p className="sub">Connect any LLM provider via server-side proxy.</p>
+      <div className="grid lg:grid-cols-2 gap-6 mt-8">
+        <div className="card p-6">
+          <div className="h-64 overflow-y-auto rounded-xl border bg-white p-3 space-y-3">
+            {chat.map((m,i)=>(<div key={i} className={`max-w-[85%] p-3 rounded-2xl ${m.role==="assistant"?"bg-indigo-50 ml-0":"bg-amber-50 ml-auto"}`}><p className="text-sm">{m.text}</p></div>))}
+          </div>
+          <div className="mt-3 flex gap-2">
+            <input value={input} onChange={e=>setInput(e.target.value)} placeholder="Ask about career, health, vastu…" className="flex-1 rounded-xl border px-3 py-2"/>
+            <button className="btn btn-primary" onClick={send}>Send</button>
+          </div>
+          <p className="mt-2 text-xs text-gray-500">Set LLM_PROVIDER & API keys in .env. See <code>app/api/chat/route.ts</code>.</p>
+        </div>
+        <div className="card p-6">
+          <h3 className="font-serif text-xl font-semibold">Voice Tips</h3>
+          <p className="text-sm text-gray-700 mt-1">Use browser speech synthesis for quick guidance.</p>
+          <button className="btn btn-ghost mt-4" onClick={()=>{ const u = new SpeechSynthesisUtterance("Today favour calm beginnings. Offer water to the Sun and clear your home's center area for balanced energy."); speechSynthesis.speak(u); }}>Speak Tip</button>
+          <p className="mt-2 text-xs text-gray-500">For full voice input, see Web Speech API integration from the single-file demo.</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+""")
+
+# -------------------- API routes --------------------
+write("app/api/book/route.ts", """
+import { NextRequest, NextResponse } from "next/server";
+
+export async function POST(req: NextRequest){
+  const data = await req.json();
+  // TODO: persist to a DB / send emails / WhatsApp via provider
+  if(!data.name || !data.email || !data.phone || !data.date || !data.time){
+    return NextResponse.json({ ok:false, message:"Please fill all required fields." }, { status: 400 });
+  }
+  return NextResponse.json({ ok:true, message:"Your appointment request is received. You'll get confirmation via email/WhatsApp." });
+}
+""")
+
+write("app/api/chat/route.ts", """
+import { NextRequest, NextResponse } from "next/server";
+
+// Minimal proxy supporting multiple providers (mocked by default)
+export async function POST(req: NextRequest){
+  const { message } = await req.json();
+  const provider = process.env.LLM_PROVIDER || "mock";
+  try{
+    if(provider === "mock"){
+      const canned = [
+        "Based on classic principles, Thursdays favour growth and learning.",
+        "Keep the North-East calm; it enhances clarity and intuition.",
+        "A short fast on Saturdays can steady Saturn energies.",
+        "Start the day with Surya Arghya for vitality and focus.",
+      ];
+      const idx = (message?.length || 0) % canned.length;
+      return NextResponse.json({ reply: canned[idx] });
+    }
+    // Add real provider calls here (e.g., OpenAI, Azure, Anthropic). Use env keys.
+    // const reply = await callProvider(provider, message);
+    // return NextResponse.json({ reply });
+    return NextResponse.json({ reply: "LLM provider configured, but no implementation added yet." });
+  }catch(err:any){
+    return NextResponse.json({ error: err?.message || "chat error" }, { status: 500 });
+  }
+}
+""")
+
+write("app/api/checkout/stripe/route.ts", """
+import { NextResponse } from "next/server";
+
+export async function POST(){
+  const key = process.env.STRIPE_SECRET_KEY;
+  if(!key) return NextResponse.json({ error: "Stripe not configured", url: null }, { status: 200 });
+  // In production, use stripe.checkout.sessions.create(...)
+  // Here we only return a placeholder URL.
+  return NextResponse.json({ url: "https://buy.stripe.com/test_123456" });
+}
+""")
+
+write("app/api/checkout/razorpay/route.ts", """
+import { NextResponse } from "next/server";
+
+export async function POST(){
+  const key = process.env.RAZORPAY_KEY_ID;
+  if(!key) return NextResponse.json({ message: "Razorpay not configured" });
+  // Normally create order via Razorpay Orders API server-side and return order_id
+  return NextResponse.json({ message: "Razorpay order created (placeholder). Configure server call with your credentials." });
+}
+""")
+
+write("app/api/webhook/stripe/route.ts", """
+import { NextRequest, NextResponse } from "next/server";
+export async function POST(req: NextRequest){
+  // Verify signature with STRIPE_WEBHOOK_SECRET in production
+  const event = await req.text();
+  console.log("Stripe webhook (mock):", event.slice(0,120));
+  return NextResponse.json({ received: true });
+}
+""")
+
+write("app/api/webhook/whatsapp/route.ts", """
+import { NextRequest, NextResponse } from "next/server";
+export async function POST(req: NextRequest){
+  const body = await req.text();
+  console.log("WhatsApp webhook (mock):", body.slice(0,120));
+  return NextResponse.json({ ok:true });
+}
+""")
+
+# -------------------- Env example --------------------
+write(".env.example", """
+# === Brand ===
+NEXT_PUBLIC_BRAND_NAME=AstroVastu Premier
+
+# === LLM ===
+LLM_PROVIDER=mock
+OPENAI_API_KEY=
+
+# === Payments ===
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
+
+# === WhatsApp Business Cloud API ===
+WHATSAPP_TOKEN=
+WHATSAPP_PHONE_ID=
+WHATSAPP_VERIFY_TOKEN=
+""")
+
+# README with setup instructions
+write("README.md", """
+# AstroVastu Premier — Next.js + Tailwind (Premium Site)
+
+A production-ready scaffold for an Astrology & Vastu services website with:
+- App Router (Next.js 14, TypeScript)
+- TailwindCSS (brandable theme)
+- AI Tools demo (horoscope & vastu checker)
+- Booking form + API
+- Chatbot proxy API (mock provider by default)
+- Payment placeholders (Stripe/Razorpay)
+- Webhooks (Stripe / WhatsApp) placeholders
+
+## Quick Start
+
+```bash
+pnpm i # or npm i / yarn
+cp .env.example .env
+pnpm dev # open http://localhost:3000
